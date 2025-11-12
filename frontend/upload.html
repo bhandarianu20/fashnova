@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Fashion Images - FashNova AI</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo">FashNova AI</h1>
+            <p class="tagline">Upload Your Fashion Collection</p>
+        </header>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea">
+                <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <p class="upload-text">Drag & drop your fashion images here</p>
+                <p class="upload-subtext">or click to browse (JPEG, PNG, WebP - max 10MB)</p>
+                <input 
+                    type="file" 
+                    id="fileInput" 
+                    accept="image/jpeg,image/png,image/webp" 
+                    multiple 
+                    style="display: none;"
+                >
+                <button class="upload-button" id="browseButton">Browse Files</button>
+            </div>
+
+            <div id="uploadStatus" style="margin-top: 20px;"></div>
+            <div id="previewGrid" class="preview-grid"></div>
+        </div>
+
+        <div class="nav-links">
+            <a href="/" class="nav-link">← Back to Search</a>
+        </div>
+    </div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/upload.js"></script>
+</body>
+</html>

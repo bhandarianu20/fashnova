@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FashNova AI - Your Personal Fashion Designer</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="logo">FashNova AI</h1>
+            <p class="tagline">Your Personal Fashion Designer & Trend Explorer</p>
+        </header>
+
+        <div class="search-section">
+            <input 
+                type="text" 
+                class="search-bar" 
+                id="searchInput" 
+                placeholder="Search for fashion trends, styles, or inspiration..."
+                aria-label="Search fashion items"
+            >
+            <button class="search-button" id="searchButton" aria-label="Search">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="loadingContainer" class="loading" style="display: none;">
+            <div class="loading-spinner"></div>
+            <p class="loading-text">Analyzing your fashion query...</p>
+        </div>
+
+        <div id="resultsContainer" class="results-container" style="display: none;"></div>
+
+        <div id="emptyState" class="empty-state">
+            <div class="empty-state-icon">👗</div>
+            <h2>Welcome to FashNova AI</h2>
+            <p>Start by uploading some fashion images or ask me about fashion trends!</p>
+            <div class="nav-links">
+                <a href="/upload" class="nav-link">Upload Fashion Images →</a>
+            </div>
+        </div>
+
+        <div class="nav-links">
+            <a href="/upload" class="nav-link">Upload Images</a>
+        </div>
+    </div>
+
+    <script src="/static/js/api.js"></script>
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
