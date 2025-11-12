@@ -4,11 +4,7 @@ from azure.search.documents.indexes.models import (
     SearchIndex,
     SimpleField,
     SearchableField,
-    SearchField,
-    SearchFieldDataType,
-    VectorSearch,
-    VectorSearchProfile,
-    HnswAlgorithmConfiguration
+    SearchFieldDataType
 )
 from azure.core.credentials import AzureKeyCredential
 from config import settings
@@ -19,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 class AzureSearchService:
-    """Handle Azure AI Search operations with vector search"""
+    """Handle Azure AI Search operations with direct data ingestion"""
     
     def __init__(self):
         credential = AzureKeyCredential(settings.AZURE_SEARCH_ADMIN_KEY)
@@ -47,20 +43,8 @@ class AzureSearchService:
             logger.error(f"Error checking index existence: {str(e)}")
     
     def create_index(self) -> None:
-        """Create the fashion search index with vector search capability"""
+        """Create the fashion search index with keyword/text search"""
         try:
-            vector_search = VectorSearch(
-                profiles=[
-                    VectorSearchProfile(
-                        name="fashion-vector-profile",
-                        algorithm_configuration_name="fashion-algorithm"
-                    )
-                ],
-                algorithms=[
-                    HnswAlgorithmConfiguration(name="fashion-algorithm")
-                ]
-            )
-            
             fields = [
                 SimpleField(name="image_id", type=SearchFieldDataType.String, key=True),
                 SearchableField(name="description", type=SearchFieldDataType.String),
@@ -71,20 +55,12 @@ class AzureSearchService:
                 SimpleField(name="original_blob", type=SearchFieldDataType.String),
                 SimpleField(name="thumbnail_small", type=SearchFieldDataType.String),
                 SimpleField(name="thumbnail_medium", type=SearchFieldDataType.String),
-                SimpleField(name="thumbnail_large", type=SearchFieldDataType.String),
-                SearchField(
-                    name="embedding",
-                    type=SearchFieldDataType.Collection(SearchFieldDataType.Single),
-                    searchable=True,
-                    vector_search_dimensions=1536,
-                    vector_search_profile_name="fashion-vector-profile"
-                )
+                SimpleField(name="thumbnail_large", type=SearchFieldDataType.String)
             ]
             
             index = SearchIndex(
                 name=settings.AZURE_SEARCH_INDEX_NAME,
-                fields=fields,
-                vector_search=vector_search
+                fields=fields
             )
             
             self.index_client.create_index(index)
@@ -103,12 +79,12 @@ class AzureSearchService:
             logger.error(f"Error indexing document: {str(e)}")
             raise Exception(f"Failed to index document: {str(e)}")
     
-    def search(self, query_embedding: List[float], designer_id: str, top_k: int = 10) -> List[Dict]:
+    def search(self, query_text: str, designer_id: str, top_k: int = 10) -> List[Dict]:
         """
-        Perform hybrid vector + keyword search
+        Perform keyword/text search on fashion items
         
         Args:
-            query_embedding: Query vector embedding
+            query_text: Search query text
             designer_id: Filter by designer ID
             top_k: Number of results to return
             
@@ -117,15 +93,10 @@ class AzureSearchService:
         """
         try:
             results = self.search_client.search(
-                search_text="*",
-                vector_queries=[{
-                    "kind": "vector",
-                    "vector": query_embedding,
-                    "fields": "embedding",
-                    "k": top_k
-                }],
+                search_text=query_text if query_text else "*",
                 filter=f"designer_id eq '{designer_id}'",
-                top=top_k
+                top=top_k,
+                include_total_count=True
             )
             
             documents = []
@@ -143,7 +114,7 @@ class AzureSearchService:
                 }
                 documents.append(doc)
             
-            logger.info(f"Search returned {len(documents)} results")
+            logger.info(f"Search returned {len(documents)} results for query: {query_text}")
             return documents
             
         except Exception as e:

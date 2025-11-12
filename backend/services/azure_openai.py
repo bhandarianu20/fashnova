@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 class AzureOpenAIService:
-    """Handle Azure OpenAI operations for embeddings and chat completions"""
+    """Handle Azure OpenAI operations for chat completions"""
     
     def __init__(self):
         self.client = AzureOpenAI(
@@ -15,28 +15,6 @@ class AzureOpenAIService:
             api_key=settings.AZURE_OPENAI_KEY,
             api_version=settings.AZURE_OPENAI_API_VERSION
         )
-    
-    def generate_embedding(self, text: str) -> List[float]:
-        """
-        Generate text embedding using Ada model
-        
-        Args:
-            text: Text to embed
-            
-        Returns:
-            Embedding vector
-        """
-        try:
-            response = self.client.embeddings.create(
-                input=text,
-                model=settings.EMBEDDING_DEPLOYMENT_NAME
-            )
-            embedding = response.data[0].embedding
-            logger.info(f"Generated embedding for text (length: {len(text)})")
-            return embedding
-        except Exception as e:
-            logger.error(f"Error generating embedding: {str(e)}")
-            raise Exception(f"Failed to generate embedding: {str(e)}")
     
     def chat_completion_text(self, messages: List[Dict[str, str]], max_tokens: int = 800) -> tuple[str, int]:
         """
@@ -51,7 +29,7 @@ class AzureOpenAIService:
         """
         try:
             response = self.client.chat.completions.create(
-                model=settings.GPT4_DEPLOYMENT_NAME,
+                model=settings.AZURE_OPENAI_DEPLOYMENT_NAME,
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=0.7
@@ -100,7 +78,7 @@ class AzureOpenAIService:
             ]
             
             response = self.client.chat.completions.create(
-                model=settings.GPT4_VISION_DEPLOYMENT_NAME,
+                model=settings.AZURE_OPENAI_VISION_DEPLOYMENT_NAME,
                 messages=messages,
                 max_tokens=max_tokens,
                 temperature=0.7

@@ -115,10 +115,6 @@ async def upload_image(
         
         analysis = vision_service.analyze_fashion_image(file_data)
         
-        embedding = openai_service.generate_embedding(
-            f"{analysis['description']} {' '.join(analysis['tags'])} {' '.join(analysis['colors'])}"
-        )
-        
         search_document = {
             "image_id": image_id,
             "description": analysis['description'],
@@ -129,8 +125,7 @@ async def upload_image(
             "original_blob": blob_name,
             "thumbnail_small": thumbnail_blobs['small'],
             "thumbnail_medium": thumbnail_blobs['medium'],
-            "thumbnail_large": thumbnail_blobs['large'],
-            "embedding": embedding
+            "thumbnail_large": thumbnail_blobs['large']
         }
         
         search_service.index_document(search_document)

@@ -33,10 +33,8 @@ class FashionGPTService:
             Dictionary with answer, images, and metadata
         """
         try:
-            query_embedding = self.openai_service.generate_embedding(question)
-            
             search_results = self.search_service.search(
-                query_embedding=query_embedding,
+                query_text=question,
                 designer_id=designer_id,
                 top_k=10
             )
