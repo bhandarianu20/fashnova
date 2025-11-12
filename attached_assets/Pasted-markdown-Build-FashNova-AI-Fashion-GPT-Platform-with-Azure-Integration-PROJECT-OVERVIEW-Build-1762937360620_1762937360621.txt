@@ -1,0 +1,565 @@
+markdown# Build FashNova AI - Fashion GPT Platform with Azure Integration
+
+## PROJECT OVERVIEW
+Build a complete Fashion GPT web application called "FashNova AI" where fashion designers can upload images and have AI-powered conversations about their fashion items. The system uses Azure OpenAI, Azure Blob Storage, Azure AI Search, and Azure Computer Vision.
+
+## TECH STACK
+
+### Backend
+- Python 3.11+ with FastAPI
+- Azure OpenAI SDK (openai)
+- Azure Storage SDK (azure-storage-blob)
+- Azure AI Search SDK (azure-search-documents)
+- Azure AI Vision SDK (azure-ai-vision-imageanalysis)
+- Pydantic for data validation
+- Python-dotenv for environment variables
+- Uvicorn for ASGI server
+
+### Frontend
+- HTML5, CSS3, JavaScript (Vanilla JS or React - your choice)
+- Responsive design matching the provided UI screenshots
+- Fetch API for backend communication
+- Support for image uploads and previews
+
+## UI REQUIREMENTS (Based on Screenshots)
+
+### Design Theme
+- Clean, minimal aesthetic with soft beige/cream background (#F5F3F0)
+- Elegant serif font for headings (similar to Playfair Display or Cormorant)
+- Sans-serif for body text
+- Soft gold/peach accent colors (#D4A574, #E6B89C)
+- Rounded corners on cards and buttons
+- Subtle shadows for depth
+
+### Main Page Layout
+```
+┌─────────────────────────────────────────┐
+│         FashNova AI (Large Logo)        │
+│  Your Personal Fashion Designer &       │
+│        Trend Explorer                   │
+├─────────────────────────────────────────┤
+│                                         │
+│  [Search Box with Icon]                 │
+│                                         │
+├─────────────────────────────────────────┤
+│  Results Area:                          │
+│  - AI Generated Text Response           │
+│  - Image Gallery (Streetwear section)   │
+│  - Perfect Occasions Tags               │
+│  - Styling Tips (bullet points)         │
+└─────────────────────────────────────────┘
+```
+
+### Key UI Components
+1. **Header**: Large "FashNova AI" title with tagline
+2. **Search Bar**: Full-width search input with search icon button
+3. **Response Cards**: 
+   - White background with rounded corners
+   - Soft shadows
+   - Gold sparkle icons (✨) for bullet points
+4. **Occasion Tags**: Rounded pills with gold background
+5. **Image Gallery**: Grid layout with rounded corners
+6. **Loading States**: Show elegant loading animation during API calls
+
+## CORE FEATURES TO IMPLEMENT
+
+### 1. Designer Dashboard
+- Upload multiple fashion images (drag & drop + file picker)
+- View uploaded images in a gallery
+- Delete images
+- See upload progress and status
+
+### 2. Image Processing Pipeline
+When designer uploads images:
+```python
+1. Upload original image to Azure Blob Storage (container: 'images')
+2. Generate 3 thumbnail sizes (200x200, 400x400, 800x800) 
+3. Upload thumbnails to Azure Blob Storage (container: 'thumbnails')
+4. Analyze image with Azure AI Vision to extract:
+   - Caption/description
+   - Tags (clothing type, colors, style)
+   - Objects detected
+   - Dominant colors
+5. Generate text embedding using Azure OpenAI (text-embedding-ada-002)
+6. Store metadata in Azure AI Search with:
+   - image_id
+   - original_url (blob URL)
+   - thumbnail_urls (small, medium, large)
+   - description
+   - tags
+   - colors
+   - embedding vector
+   - designer_id
+   - upload_date
+```
+
+### 3. Smart Search & Query System
+```python
+User Query → 
+  1. Generate query embedding
+  2. Hybrid search in Azure AI Search (vector + keyword)
+  3. Get top 5-10 relevant items
+  4. Determine if query needs visual analysis:
+     - Simple queries: Use text descriptions only with GPT-4
+     - Complex queries: Use GPT-4 Vision with actual images
+  5. Generate SAS URLs for selected images (1 hour expiry)
+  6. Send to Azure OpenAI with appropriate context
+  7. Return answer + images to frontend
+```
+
+### 4. Query Routing Logic
+Implement smart routing to minimize costs:
+- **Simple queries** (e.g., "show me red jackets") → Use GPT-4 with text descriptions only
+- **Complex queries** (e.g., "compare these jackets and recommend best for business casual") → Use GPT-4 Vision with images
+
+Keywords that trigger GPT-4 Vision:
+- compare, which is better, analyze in detail, styling advice
+- outfit combination, fashion critique, quality assessment
+
+### 5. SAS Token Generation
+All image URLs must be secured with SAS (Shared Access Signature) tokens:
+```python
+- Keep blob containers PRIVATE (no public access)
+- Generate SAS tokens with 1-hour expiry for images
+- Generate SAS tokens with 24-hour expiry for thumbnails
+- Cache SAS URLs to avoid regeneration
+```
+
+## FILE STRUCTURE
+```
+fashnova-ai/
+├── backend/
+│   ├── main.py                 # FastAPI application
+│   ├── config.py               # Configuration and environment variables
+│   ├── models/
+│   │   ├── __init__.py
+│   │   └── schemas.py          # Pydantic models
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── azure_storage.py    # Blob storage operations
+│   │   ├── azure_vision.py     # Computer Vision analysis
+│   │   ├── azure_search.py     # AI Search operations
+│   │   ├── azure_openai.py     # OpenAI operations
+│   │   └── fashion_gpt.py      # Main Fashion GPT logic
+│   ├── utils/
+│   │   ├── __init__.py
+│   │   ├── image_processing.py # Image resize, optimization
+│   │   └── sas_tokens.py       # SAS token generation
+│   └── requirements.txt
+├── frontend/
+│   ├── index.html              # Main page
+│   ├── upload.html             # Upload page
+│   ├── css/
+│   │   └── styles.css          # All styles
+│   ├── js/
+│   │   ├── main.js             # Main app logic
+│   │   ├── upload.js           # Upload functionality
+│   │   └── api.js              # API calls
+│   └── assets/
+│       └── icons/              # UI icons
+├── .env.example                # Environment variables template
+├── .gitignore
+└── README.md
+```
+
+## ENVIRONMENT VARIABLES (.env file)
+```env
+# Azure OpenAI
+AZURE_OPENAI_ENDPOINT=https://your-openai.openai.azure.com/
+AZURE_OPENAI_KEY=your-key-here
+AZURE_OPENAI_API_VERSION=2024-02-15-preview
+GPT4_DEPLOYMENT_NAME=gpt-4
+GPT4_VISION_DEPLOYMENT_NAME=gpt-4-vision
+EMBEDDING_DEPLOYMENT_NAME=text-embedding-ada-002
+
+# Azure Blob Storage
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=...
+AZURE_STORAGE_ACCOUNT_NAME=yourstorageaccount
+AZURE_STORAGE_ACCOUNT_KEY=your-key-here
+
+# Azure AI Search
+AZURE_SEARCH_ENDPOINT=https://your-search.search.windows.net
+AZURE_SEARCH_ADMIN_KEY=your-admin-key
+AZURE_SEARCH_INDEX_NAME=fashion-index
+
+# Azure Computer Vision
+AZURE_VISION_ENDPOINT=https://your-vision.cognitiveservices.azure.com/
+AZURE_VISION_KEY=your-key-here
+
+# Application
+ENVIRONMENT=development
+PORT=8000
+```
+
+## DETAILED IMPLEMENTATION REQUIREMENTS
+
+### Backend API Endpoints
+```python
+# 1. Upload Images
+POST /api/images/upload
+- Accept: multipart/form-data
+- Process: Upload to blob, analyze with Vision, index in Search
+- Return: { image_id, urls, analysis }
+
+# 2. Search/Query Fashion Items
+POST /api/fashion/query
+Body: { "query": "show me red denim jackets", "designer_id": "123" }
+Return: { "answer": "...", "images": [...], "tokens_used": 1234 }
+
+# 3. Get Designer's Images
+GET /api/designers/{designer_id}/images
+Return: List of all images with secure URLs
+
+# 4. Delete Image
+DELETE /api/images/{image_id}
+
+# 5. Health Check
+GET /api/health
+```
+
+### Key Classes to Implement
+
+#### 1. AzureStorageService
+```python
+class AzureStorageService:
+    def upload_image(self, file, container="images") -> str
+    def generate_thumbnails(self, image_data) -> Dict[str, bytes]
+    def upload_thumbnail(self, thumbnail_data, filename, size) -> str
+    def generate_sas_url(self, blob_name, container, expiry_hours=1) -> str
+    def delete_blob(self, blob_name, container) -> bool
+```
+
+#### 2. AzureVisionService
+```python
+class AzureVisionService:
+    def analyze_fashion_image(self, image_data) -> Dict:
+        # Returns: {
+        #   "description": "...",
+        #   "tags": [...],
+        #   "objects": [...],
+        #   "colors": [...]
+        # }
+```
+
+#### 3. AzureSearchService
+```python
+class AzureSearchService:
+    def create_index(self) -> None
+    def index_image(self, document: Dict) -> None
+    def search(self, query: str, designer_id: str, top_k=10) -> List[Dict]
+    def delete_document(self, image_id: str) -> None
+```
+
+#### 4. FashionGPTService
+```python
+class FashionGPTService:
+    def query(self, question: str, designer_id: str) -> Dict:
+        # 1. Search for relevant items
+        # 2. Determine if needs vision analysis
+        # 3. Generate SAS URLs
+        # 4. Call appropriate OpenAI model
+        # 5. Return answer + images
+    
+    def analyze_with_text(self, question: str, items: List) -> str:
+        # Use GPT-4 with text descriptions only
+    
+    def analyze_with_vision(self, question: str, items: List) -> str:
+        # Use GPT-4 Vision with actual images
+```
+
+### Frontend Implementation
+
+#### Search Functionality
+```javascript
+async function searchFashion(query) {
+    // Show loading state
+    showLoading();
+    
+    try {
+        const response = await fetch('/api/fashion/query', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, designer_id: getCurrentDesignerId() })
+        });
+        
+        const data = await response.json();
+        
+        // Display AI answer
+        displayAnswer(data.answer);
+        
+        // Display image gallery
+        displayImageGallery(data.images);
+        
+        // Hide loading
+        hideLoading();
+    } catch (error) {
+        showError('Failed to search. Please try again.');
+    }
+}
+```
+
+#### Image Upload
+```javascript
+async function uploadImages(files) {
+    const formData = new FormData();
+    
+    for (let file of files) {
+        formData.append('files', file);
+    }
+    
+    formData.append('designer_id', getCurrentDesignerId());
+    
+    const response = await fetch('/api/images/upload', {
+        method: 'POST',
+        body: formData
+    });
+    
+    const result = await response.json();
+    displayUploadResults(result);
+}
+```
+
+## STYLING SPECIFICATIONS
+
+### Color Palette
+```css
+:root {
+    --bg-primary: #F5F3F0;
+    --bg-card: #FFFFFF;
+    --accent-gold: #D4A574;
+    --accent-peach: #E6B89C;
+    --text-primary: #2C2C2C;
+    --text-secondary: #6B6B6B;
+    --border-color: #E5E5E5;
+}
+```
+
+### Typography
+```css
+/* Headers */
+font-family: 'Playfair Display', 'Cormorant', serif;
+font-weight: 400-700;
+
+/* Body */
+font-family: 'Inter', 'Roboto', sans-serif;
+font-weight: 400-500;
+
+/* Sizes */
+h1: 64px
+h2: 36px
+h3: 24px
+body: 16px
+small: 14px
+```
+
+### Component Styles
+
+#### Search Bar
+```css
+.search-bar {
+    width: 100%;
+    max-width: 800px;
+    padding: 16px 24px;
+    border-radius: 50px;
+    border: 2px solid #E5E5E5;
+    background: white;
+    font-size: 16px;
+}
+```
+
+#### Response Card
+```css
+.response-card {
+    background: white;
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    margin: 24px 0;
+}
+```
+
+#### Occasion Tags
+```css
+.occasion-tag {
+    display: inline-block;
+    padding: 8px 16px;
+    background: #D4A574;
+    color: white;
+    border-radius: 20px;
+    font-size: 14px;
+    margin: 4px;
+}
+```
+
+#### Image Gallery
+```css
+.image-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.gallery-image {
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 1;
+    object-fit: cover;
+}
+```
+
+## ERROR HANDLING
+
+Implement comprehensive error handling:
+```python
+1. Invalid image format → Return 400 with message
+2. Azure service errors → Return 503 with retry message
+3. Token limit exceeded → Return 429 with suggestion to simplify query
+4. Image not found → Return 404
+5. Authentication errors → Return 401
+```
+
+## OPTIMIZATION REQUIREMENTS
+
+1. **Token Optimization**
+   - Cache search results for 5 minutes
+   - Use text-only GPT-4 for 90% of queries
+   - Only use GPT-4 Vision for complex analysis
+   - Limit max_tokens based on query complexity
+
+2. **Image Optimization**
+   - Compress images to max 2MB before upload
+   - Generate optimized thumbnails (quality: 85%)
+   - Use WebP format where supported
+   - Lazy load images in gallery
+
+3. **Caching Strategy**
+   - Cache SAS URLs in Redis (optional)
+   - Cache common search queries
+   - Cache Azure AI Vision analysis results
+
+## SECURITY REQUIREMENTS
+
+1. **Blob Storage**: Keep containers PRIVATE, use SAS tokens
+2. **API Keys**: Store in environment variables, never expose to frontend
+3. **Input Validation**: Validate all user inputs
+4. **Rate Limiting**: Implement rate limiting on API endpoints
+5. **CORS**: Configure appropriate CORS settings
+
+## TESTING CHECKLIST
+
+Create a simple test suite to verify:
+- [ ] Image upload works and creates thumbnails
+- [ ] Azure AI Vision analysis returns valid data
+- [ ] Search returns relevant results
+- [ ] SAS URLs are generated and work
+- [ ] GPT-4 responds with fashion advice
+- [ ] GPT-4 Vision works for complex queries
+- [ ] Frontend displays results correctly
+- [ ] Mobile responsive design works
+
+## DEPLOYMENT NOTES
+
+1. Set all environment variables in Replit Secrets
+2. Use Replit's built-in database if needed for user sessions
+3. Configure proper CORS for frontend-backend communication
+4. Add health check endpoint for monitoring
+5. Include comprehensive README with setup instructions
+
+## EXAMPLE USER FLOWS
+
+### Flow 1: Upload and Query
+```
+1. Designer uploads 5 fashion images
+2. System processes each image (Vision analysis, thumbnails, indexing)
+3. Designer asks: "Show me my red jackets"
+4. System searches index, finds 2 matches
+5. GPT-4 generates response with styling tips
+6. Frontend displays answer + images
+```
+
+### Flow 2: Complex Comparison
+```
+1. Designer asks: "Compare my denim jackets and tell me which is best for business casual"
+2. System finds 3 denim jackets
+3. Query router determines this needs visual analysis
+4. Generates SAS URLs for 3 images
+5. Sends to GPT-4 Vision with images
+6. GPT-4 Vision provides detailed comparison
+7. Frontend displays answer with all 3 images
+```
+
+## ADDITIONAL REQUIREMENTS
+
+1. **Loading States**: Show elegant loading animations during API calls
+2. **Error Messages**: User-friendly error messages matching UI aesthetic
+3. **Mobile Responsive**: Must work perfectly on mobile devices
+4. **Accessibility**: Proper alt texts, ARIA labels, keyboard navigation
+5. **Performance**: Page load under 2 seconds, search results under 5 seconds
+
+## SUCCESS CRITERIA
+
+The application is complete when:
+- ✅ Designer can upload multiple images successfully
+- ✅ Images are analyzed and indexed in Azure AI Search
+- ✅ Search queries return relevant fashion items
+- ✅ GPT-4 provides helpful fashion advice
+- ✅ Images display with secure SAS URLs
+- ✅ UI matches the provided screenshots
+- ✅ Mobile responsive design works
+- ✅ No sensitive credentials exposed in frontend
+- ✅ Error handling works gracefully
+
+## START WITH THIS SEQUENCE
+
+1. Set up project structure and install dependencies
+2. Implement AzureStorageService with SAS token generation
+3. Implement AzureVisionService for image analysis
+4. Implement AzureSearchService with vector search
+5. Implement FashionGPTService with smart routing
+6. Create FastAPI endpoints
+7. Build frontend HTML/CSS matching screenshots
+8. Implement frontend JavaScript for search and upload
+9. Test complete user flow
+10. Add error handling and loading states
+
+Please build this complete application with production-ready code, proper error handling, and comprehensive comments explaining the logic. Match the UI exactly as shown in the provided screenshots.
+
+🖼️ Attach These Images to Your Replit Prompt:
+
+Screenshot_2025-11-12_131645.png - Shows the styling advice output
+Screenshot_2025-11-12_131606.png - Shows the search results with images
+
+
+📝 Additional Instructions for Replit Agent:
+Add this at the end of your prompt:
+markdown## PRIORITY NOTES FOR REPLIT AGENT
+
+1. **UI is CRITICAL**: The visual design must match the screenshots EXACTLY
+   - Soft beige background
+   - Elegant typography
+   - Gold accent colors
+   - Clean card layouts
+   - Rounded corners everywhere
+
+2. **Azure Integration is MANDATORY**: 
+   - All 4 Azure services must be properly integrated
+   - Use official Azure SDKs
+   - Implement proper error handling for Azure API calls
+
+3. **Security First**:
+   - NEVER expose API keys in frontend
+   - Always use SAS tokens for blob access
+   - Keep containers private
+
+4. **Token Optimization**:
+   - Implement smart routing between GPT-4 and GPT-4 Vision
+   - Use text descriptions first, images only when needed
+
+5. **Production Ready**:
+   - Include comprehensive error handling
+   - Add logging for debugging
+   - Write clean, commented code
+   - Create proper README with setup instructions
+
+START BY CREATING THE COMPLETE FILE STRUCTURE, THEN IMPLEMENT EACH COMPONENT IN THE ORDER SPECIFIED ABOVE.
