@@ -21,15 +21,21 @@ class AzureStorageService:
         self._ensure_containers_exist()
     
     def _ensure_containers_exist(self):
-        """Create containers if they don't exist"""
+        """Create containers if they don't exist (lazy creation)"""
         try:
             for container_name in [self.images_container, self.thumbnails_container]:
-                container_client = self.blob_service_client.get_container_client(container_name)
-                if not container_client.exists():
+                try:
+                    container_client = self.blob_service_client.get_container_client(container_name)
                     container_client.create_container()
                     logger.info(f"Created container: {container_name}")
+                except Exception as e:
+                    if "ContainerAlreadyExists" in str(e) or "already exists" in str(e).lower():
+                        logger.info(f"Container already exists: {container_name}")
+                    else:
+                        raise e
         except Exception as e:
             logger.error(f"Error ensuring containers exist: {str(e)}")
+            raise
     
     def upload_image(self, file_data: bytes, filename: str) -> Tuple[str, str]:
         """
