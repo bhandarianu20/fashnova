@@ -1,7 +1,7 @@
 from azure.storage.blob import BlobServiceClient, ContentSettings
-from backend.config import settings
-from backend.utils.image_processing import ImageProcessor
-from backend.utils.sas_tokens import SASTokenGenerator
+from config import settings
+from utils.image_processing import ImageProcessor
+from utils.sas_tokens import SASTokenGenerator
 from typing import Dict, Tuple
 import uuid
 import logging

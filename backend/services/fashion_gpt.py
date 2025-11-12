@@ -1,6 +1,6 @@
-from backend.services.azure_openai import AzureOpenAIService
-from backend.services.azure_search import AzureSearchService
-from backend.services.azure_storage import AzureStorageService
+from services.azure_openai import AzureOpenAIService
+from services.azure_search import AzureSearchService
+from services.azure_storage import AzureStorageService
 from typing import Dict, List
 import logging
 

@@ -2,18 +2,18 @@ from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from backend.config import settings
-from backend.models.schemas import (
+from config import settings
+from models.schemas import (
     FashionQueryRequest,
     FashionQueryResponse,
     ImageUploadResponse,
     HealthResponse
 )
-from backend.services.azure_storage import AzureStorageService
-from backend.services.azure_vision import AzureVisionService
-from backend.services.azure_search import AzureSearchService
-from backend.services.azure_openai import AzureOpenAIService
-from backend.services.fashion_gpt import FashionGPTService
+from services.azure_storage import AzureStorageService
+from services.azure_vision import AzureVisionService
+from services.azure_search import AzureSearchService
+from services.azure_openai import AzureOpenAIService
+from services.fashion_gpt import FashionGPTService
 from typing import List
 from datetime import datetime
 import logging
@@ -32,11 +32,39 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-storage_service = AzureStorageService()
-vision_service = AzureVisionService()
-search_service = AzureSearchService()
-openai_service = AzureOpenAIService()
-fashion_gpt_service = FashionGPTService()
+def check_azure_config():
+    """Check if Azure services are configured"""
+    required_vars = [
+        'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_KEY',
+        'AZURE_STORAGE_CONNECTION_STRING', 'AZURE_STORAGE_ACCOUNT_NAME', 'AZURE_STORAGE_ACCOUNT_KEY',
+        'AZURE_SEARCH_ENDPOINT', 'AZURE_SEARCH_ADMIN_KEY',
+        'AZURE_VISION_ENDPOINT', 'AZURE_VISION_KEY'
+    ]
+    missing = [var for var in required_vars if not getattr(settings, var, None)]
+    return len(missing) == 0, missing
+
+azure_configured, missing_vars = check_azure_config()
+
+storage_service = None
+vision_service = None
+search_service = None
+openai_service = None
+fashion_gpt_service = None
+
+if azure_configured:
+    try:
+        storage_service = AzureStorageService()
+        vision_service = AzureVisionService()
+        search_service = AzureSearchService()
+        openai_service = AzureOpenAIService()
+        fashion_gpt_service = FashionGPTService()
+        logger.info("✅ All Azure services initialized successfully")
+    except Exception as e:
+        logger.error(f"❌ Error initializing Azure services: {str(e)}")
+        azure_configured = False
+else:
+    logger.warning(f"⚠️  Azure services not configured. Missing: {', '.join(missing_vars)}")
+    logger.warning("ℹ️  Please add Azure credentials to .env file to use full functionality")
 
 frontend_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
 app.mount("/static", StaticFiles(directory=frontend_path), name="static")
@@ -66,6 +94,12 @@ async def upload_image(
     - Analyzes with Azure Vision
     - Indexes in Azure Search
     """
+    if not azure_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Azure services not configured. Please add Azure credentials to .env file."
+        )
+    
     try:
         if not file.content_type or not file.content_type.startswith('image/'):
             raise HTTPException(status_code=400, detail="File must be an image")
@@ -130,6 +164,12 @@ async def fashion_query(request: FashionQueryRequest):
     - Routes to GPT-4 or GPT-4 Vision based on query complexity
     - Returns styled answer and relevant images
     """
+    if not azure_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Azure services not configured. Please add Azure credentials to .env file."
+        )
+    
     try:
         result = fashion_gpt_service.query(request.query, request.designer_id)
         
@@ -166,16 +206,29 @@ async def delete_image(image_id: str):
 @app.get("/api/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint"""
-    return HealthResponse(
-        status="healthy",
-        version="1.0.0",
-        services={
-            "storage": "connected",
-            "vision": "connected",
-            "search": "connected",
-            "openai": "connected"
-        }
-    )
+    if azure_configured:
+        return HealthResponse(
+            status="healthy",
+            version="1.0.0",
+            services={
+                "storage": "connected",
+                "vision": "connected",
+                "search": "connected",
+                "openai": "connected"
+            }
+        )
+    else:
+        return HealthResponse(
+            status="not_configured",
+            version="1.0.0",
+            services={
+                "storage": "not_configured",
+                "vision": "not_configured",
+                "search": "not_configured",
+                "openai": "not_configured",
+                "message": f"Missing Azure credentials: {', '.join(missing_vars)}"
+            }
+        )
 
 
 if __name__ == "__main__":

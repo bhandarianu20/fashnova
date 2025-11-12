@@ -1,7 +1,7 @@
 from azure.ai.vision.imageanalysis import ImageAnalysisClient
 from azure.ai.vision.imageanalysis.models import VisualFeatures
 from azure.core.credentials import AzureKeyCredential
-from backend.config import settings
+from config import settings
 from typing import Dict, List
 import logging
 

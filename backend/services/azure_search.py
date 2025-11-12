@@ -11,7 +11,7 @@ from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration
 )
 from azure.core.credentials import AzureKeyCredential
-from backend.config import settings
+from config import settings
 from typing import List, Dict
 import logging
 

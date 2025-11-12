@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from azure.storage.blob import generate_blob_sas, BlobSasPermissions
-from backend.config import settings
+from config import settings
 
 
 class SASTokenGenerator:

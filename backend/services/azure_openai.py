@@ -1,5 +1,5 @@
 from openai import AzureOpenAI
-from backend.config import settings
+from config import settings
 from typing import List, Dict
 import logging
 
