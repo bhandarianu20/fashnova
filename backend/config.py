@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     AZURE_OPENAI_KEY: Optional[str] = None
     AZURE_OPENAI_API_VERSION: str = "2024-02-15-preview"
     AZURE_OPENAI_DEPLOYMENT_NAME: Optional[str] = None
-    AZURE_OPENAI_VISION_DEPLOYMENT_NAME: Optional[str] = None
     
     # Azure Blob Storage
     AZURE_STORAGE_CONNECTION_STRING: Optional[str] = None

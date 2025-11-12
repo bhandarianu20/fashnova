@@ -5,11 +5,12 @@ FashNova AI is a sophisticated Fashion GPT platform with comprehensive Azure int
 
 ## Recent Changes (November 12, 2025)
 
-### Latest Update: Simplified Direct Data Ingestion
+### Latest Update: Simplified Azure AI Vision Only
+- **REMOVED** GPT-4 Vision deployment - now using only Azure AI Vision for image analysis
 - **REMOVED** embeddings/vector search - now using direct keyword/text search only
 - **EXPANDED** schema with rich fashion metadata (item_type, category, style, season, occasion, material, brand)
-- **ADDED** intelligent metadata extraction from vision analysis
-- **SIMPLIFIED** credential requirements (no embedding deployment needed)
+- **ADDED** intelligent metadata extraction from Azure AI Vision analysis
+- **SIMPLIFIED** credential requirements - only 8 Azure credentials needed (was 12)
 - **ADDED** index migration flag (AZURE_SEARCH_RECREATE_INDEX) for controlled schema updates
 - Index name changed to "fashion-items" per user specification
 
@@ -26,11 +27,8 @@ FashNova AI is a sophisticated Fashion GPT platform with comprehensive Azure int
 1. **Direct Data Ingestion**: Simple keyword/text search without embeddings (cost-effective and simpler)
 2. **Lazy Loading**: Azure services only initialize when credentials are provided
 3. **Graceful Degradation**: Application runs and shows helpful error messages when Azure not configured
-4. **Cost Optimization**: Smart routing uses GPT-4 (text) for 90% of queries, GPT-4 Vision only for complex analysis
+4. **Azure AI Vision Only**: Uses Azure Computer Vision for all image analysis, GPT-4 (text) for conversations
 5. **Security First**: Private blob containers with SAS tokens, no public access
-
-### Query Routing Logic
-Vision-triggering keywords: compare, which is better, analyze in detail, styling advice, outfit combination, fashion critique, quality assessment
 
 ### Image Processing Pipeline
 1. Upload to blob storage (optimized, max 2MB)
@@ -101,13 +99,15 @@ Rich fashion metadata with searchable and filterable fields:
 - Trend analysis dashboard
 
 ## Environment Setup
-Required Azure credentials (add via Replit Secrets):
-- **Azure OpenAI**: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY, AZURE_OPENAI_DEPLOYMENT_NAME (GPT-4), AZURE_OPENAI_VISION_DEPLOYMENT_NAME (GPT-4 Vision)
+Required Azure credentials (add via Replit Secrets) - **Only 8 credentials needed:**
+- **Azure OpenAI**: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY, AZURE_OPENAI_DEPLOYMENT_NAME (GPT-4 text model)
 - **Azure Blob Storage**: AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_ACCOUNT_NAME, AZURE_STORAGE_ACCOUNT_KEY
 - **Azure AI Search**: AZURE_SEARCH_ENDPOINT, AZURE_SEARCH_ADMIN_KEY
 - **Azure Computer Vision**: AZURE_VISION_ENDPOINT, AZURE_VISION_KEY
 
 Note: AZURE_SEARCH_RECREATE_INDEX defaults to False (preserves existing index). Set to True if you need to update the schema.
+
+**No longer needed:** AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME, AZURE_OPENAI_VISION_DEPLOYMENT_NAME
 
 ## Deployment Notes
 - Server runs on port 5000

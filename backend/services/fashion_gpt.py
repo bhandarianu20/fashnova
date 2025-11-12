@@ -8,13 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class FashionGPTService:
-    """Main service for fashion GPT queries with smart routing"""
-    
-    VISION_KEYWORDS = [
-        'compare', 'which is better', 'analyze in detail', 'styling advice',
-        'outfit combination', 'fashion critique', 'quality assessment',
-        'best for', 'recommend between', 'difference between', 'which one'
-    ]
+    """Main service for fashion GPT queries using Azure AI Vision analysis"""
     
     def __init__(self):
         self.openai_service = AzureOpenAIService()
@@ -23,7 +17,7 @@ class FashionGPTService:
     
     def query(self, question: str, designer_id: str) -> Dict:
         """
-        Process fashion query with smart routing
+        Process fashion query using GPT-4 with rich metadata from Azure AI Vision
         
         Args:
             question: User's fashion query
@@ -47,22 +41,14 @@ class FashionGPTService:
                     "query_type": "empty"
                 }
             
-            needs_vision = self._needs_vision_analysis(question)
-            
-            if needs_vision:
-                answer, tokens = self._analyze_with_vision(question, search_results[:5])
-                query_type = "vision"
-            else:
-                answer, tokens = self._analyze_with_text(question, search_results[:10])
-                query_type = "text"
-            
+            answer, tokens = self._analyze_with_metadata(question, search_results[:10])
             images = self._prepare_image_results(search_results[:6])
             
             return {
                 "answer": answer,
                 "images": images,
                 "tokens_used": tokens,
-                "query_type": query_type
+                "query_type": "text"
             }
             
         except Exception as e:
@@ -74,21 +60,30 @@ class FashionGPTService:
                 "query_type": "error"
             }
     
-    def _needs_vision_analysis(self, query: str) -> bool:
-        """Determine if query needs GPT-4 Vision or just GPT-4 text"""
-        query_lower = query.lower()
-        return any(keyword in query_lower for keyword in self.VISION_KEYWORDS)
-    
-    def _analyze_with_text(self, question: str, items: List[Dict]) -> tuple[str, int]:
-        """Use GPT-4 with text descriptions only (cost-effective)"""
+    def _analyze_with_metadata(self, question: str, items: List[Dict]) -> tuple[str, int]:
+        """Use GPT-4 with rich metadata from Azure AI Vision analysis"""
         
         items_context = []
         for idx, item in enumerate(items, 1):
             context = f"{idx}. {item['description']}"
+            
+            if item.get('item_type'):
+                context += f" | Type: {item['item_type']}"
+            if item.get('category'):
+                context += f" | Category: {item['category']}"
+            if item.get('style'):
+                context += f" | Style: {item['style']}"
             if item.get('tags'):
                 context += f" | Tags: {', '.join(item['tags'][:5])}"
             if item.get('colors'):
                 context += f" | Colors: {', '.join(item['colors'])}"
+            if item.get('season'):
+                context += f" | Season: {item['season']}"
+            if item.get('occasion'):
+                context += f" | Occasion: {item['occasion']}"
+            if item.get('material'):
+                context += f" | Material: {item['material']}"
+            
             items_context.append(context)
         
         context_text = "\n".join(items_context)
@@ -96,41 +91,15 @@ class FashionGPTService:
         messages = [
             {
                 "role": "system",
-                "content": "You are FashNova AI, a professional fashion designer and stylist. Provide expert fashion advice, styling tips, and trend insights. Format your responses beautifully with clear sections for styling tips and occasion recommendations."
+                "content": "You are FashNova AI, a professional fashion designer and stylist. Provide expert fashion advice, styling tips, and trend insights based on detailed Azure AI Vision analysis. Format your responses beautifully with clear sections for styling tips and occasion recommendations."
             },
             {
                 "role": "user",
-                "content": f"Based on these fashion items from my collection:\n\n{context_text}\n\nQuestion: {question}\n\nProvide detailed styling advice and recommendations."
+                "content": f"Based on these fashion items from my collection (analyzed by Azure AI Vision):\n\n{context_text}\n\nQuestion: {question}\n\nProvide detailed styling advice and recommendations."
             }
         ]
         
         return self.openai_service.chat_completion_text(messages, max_tokens=800)
-    
-    def _analyze_with_vision(self, question: str, items: List[Dict]) -> tuple[str, int]:
-        """Use GPT-4 Vision with actual images (for complex analysis)"""
-        
-        image_urls = []
-        for item in items:
-            try:
-                url = self.storage_service.generate_sas_url(
-                    blob_name=item['thumbnail_medium'],
-                    container='thumbnails',
-                    expiry_hours=1
-                )
-                image_urls.append(url)
-            except Exception as e:
-                logger.error(f"Error generating SAS URL: {str(e)}")
-        
-        if not image_urls:
-            return self._analyze_with_text(question, items)
-        
-        prompt = f"Analyze these fashion items and answer: {question}\n\nProvide detailed styling advice, comparisons, and recommendations."
-        
-        return self.openai_service.chat_completion_vision(
-            text=prompt,
-            image_urls=image_urls,
-            max_tokens=1000
-        )
     
     def _prepare_image_results(self, items: List[Dict]) -> List[Dict]:
         """Prepare image results with SAS URLs for frontend"""
