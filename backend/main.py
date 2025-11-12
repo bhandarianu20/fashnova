@@ -188,6 +188,12 @@ async def fashion_query(request: FashionQueryRequest):
 @app.delete("/api/images/{image_id}")
 async def delete_image(image_id: str):
     """Delete an image and its associated data"""
+    if not azure_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Azure services not configured. Please add Azure credentials to .env file."
+        )
+    
     try:
         search_service.delete_document(image_id)
         

@@ -38,9 +38,21 @@ class AzureVisionService:
                 ]
             )
             
-            caption = result.caption.text if result.caption else "No description available"
-            tags = [tag.name for tag in result.tags.list] if result.tags else []
-            objects = [obj.tags[0].name if obj.tags else "object" for obj in result.objects.list] if result.objects else []
+            caption = result.caption.text if result.caption and hasattr(result.caption, 'text') else "No description available"
+            
+            tags = []
+            if result.tags and hasattr(result.tags, 'list'):
+                tags = [tag.name for tag in result.tags.list if hasattr(tag, 'name')]
+            elif result.tags:
+                tags = [tag.name for tag in result.tags if hasattr(tag, 'name')]
+            
+            objects = []
+            if result.objects and hasattr(result.objects, 'list'):
+                objects = [obj.tags[0].name if obj.tags and len(obj.tags) > 0 and hasattr(obj.tags[0], 'name') else "object" 
+                          for obj in result.objects.list]
+            elif result.objects:
+                objects = [obj.tags[0].name if hasattr(obj, 'tags') and obj.tags and len(obj.tags) > 0 and hasattr(obj.tags[0], 'name') else "object" 
+                          for obj in result.objects]
             
             colors = self._extract_fashion_colors(tags)
             
