@@ -15,7 +15,7 @@ from services.azure_search import AzureSearchService
 from services.azure_openai import AzureOpenAIService
 from services.fashion_gpt import FashionGPTService
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 import os
 
@@ -115,13 +115,32 @@ async def upload_image(
         
         analysis = vision_service.analyze_fashion_image(file_data)
         
+        metadata = vision_service.extract_fashion_metadata(analysis, file.filename)
+        
+        colors_str = ', '.join(analysis['colors']) if analysis['colors'] else 'unknown'
+        tags_str = ', '.join(analysis['tags']) if analysis['tags'] else ''
+        
+        detailed_description = f"{analysis['description']}. Tags: {tags_str}. Colors: {colors_str}"
+        
+        original_url = storage_service.generate_sas_url(blob_name, 'images', expiry_hours=24)
+        
         search_document = {
             "image_id": image_id,
+            "image_url": original_url,
             "description": analysis['description'],
-            "tags": analysis['tags'],
-            "colors": analysis['colors'],
+            "detailed_description": detailed_description,
+            "item_type": metadata['item_type'],
+            "category": metadata['category'],
+            "colors": colors_str,
+            "style": metadata['style'],
+            "season": metadata['season'],
+            "occasion": metadata['occasion'],
+            "material": metadata['material'],
+            "brand": metadata['brand'],
+            "tags": tags_str,
             "designer_id": designer_id,
-            "upload_date": datetime.utcnow().isoformat(),
+            "upload_timestamp": datetime.now(timezone.utc).isoformat(),
+            "filename": file.filename,
             "original_blob": blob_name,
             "thumbnail_small": thumbnail_blobs['small'],
             "thumbnail_medium": thumbnail_blobs['medium'],
@@ -130,7 +149,6 @@ async def upload_image(
         
         search_service.index_document(search_document)
         
-        original_url = storage_service.generate_sas_url(blob_name, 'images', expiry_hours=24)
         thumbnail_urls = {
             size: storage_service.generate_sas_url(blob, 'thumbnails', expiry_hours=24)
             for size, blob in thumbnail_blobs.items()

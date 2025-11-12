@@ -91,3 +91,55 @@ class AzureVisionService:
                     colors.append(color)
         
         return colors[:5]
+    
+    def extract_fashion_metadata(self, analysis: Dict, filename: str) -> Dict:
+        """Extract rich fashion metadata from vision analysis"""
+        tags = analysis.get('tags', [])
+        description = analysis.get('description', '').lower()
+        colors = analysis.get('colors', [])
+        
+        item_types = ['dress', 'shirt', 'pants', 'jacket', 'skirt', 'coat', 'sweater', 'blouse', 'jeans', 'shoes', 'bag', 'accessory']
+        item_type = next((t for t in item_types if t in description or any(t in tag.lower() for tag in tags)), 'clothing')
+        
+        categories = ['dresses', 'tops', 'bottoms', 'outerwear', 'footwear', 'accessories']
+        category_map = {
+            'dress': 'dresses', 'skirt': 'dresses',
+            'shirt': 'tops', 'blouse': 'tops', 'sweater': 'tops',
+            'pants': 'bottoms', 'jeans': 'bottoms',
+            'jacket': 'outerwear', 'coat': 'outerwear',
+            'shoes': 'footwear',
+            'bag': 'accessories', 'accessory': 'accessories'
+        }
+        category = category_map.get(item_type, 'clothing')
+        
+        styles = ['casual', 'formal', 'business', 'sporty', 'elegant', 'vintage', 'modern']
+        style = next((s for s in styles if s in description or any(s in tag.lower() for tag in tags)), 'casual')
+        
+        seasons = ['spring', 'summer', 'fall', 'winter', 'all-season']
+        season_keywords = {
+            'summer': ['summer', 'light', 'sleeveless', 'shorts'],
+            'winter': ['winter', 'warm', 'coat', 'sweater', 'jacket'],
+            'spring': ['spring', 'light jacket'],
+            'fall': ['fall', 'autumn']
+        }
+        season = 'all-season'
+        for s, keywords in season_keywords.items():
+            if any(k in description or any(k in tag.lower() for tag in tags) for k in keywords):
+                season = s
+                break
+        
+        occasions = ['casual', 'formal', 'business', 'party', 'sports', 'everyday']
+        occasion = next((o for o in occasions if o in description or any(o in tag.lower() for tag in tags)), 'casual')
+        
+        materials = ['cotton', 'silk', 'wool', 'leather', 'denim', 'polyester', 'linen']
+        material = next((m for m in materials if m in description or any(m in tag.lower() for tag in tags)), 'unknown')
+        
+        return {
+            'item_type': item_type,
+            'category': category,
+            'style': style,
+            'season': season,
+            'occasion': occasion,
+            'material': material,
+            'brand': 'unknown'
+        }

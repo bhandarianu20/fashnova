@@ -5,6 +5,14 @@ FashNova AI is a sophisticated Fashion GPT platform with comprehensive Azure int
 
 ## Recent Changes (November 12, 2025)
 
+### Latest Update: Simplified Direct Data Ingestion
+- **REMOVED** embeddings/vector search - now using direct keyword/text search only
+- **EXPANDED** schema with rich fashion metadata (item_type, category, style, season, occasion, material, brand)
+- **ADDED** intelligent metadata extraction from vision analysis
+- **SIMPLIFIED** credential requirements (no embedding deployment needed)
+- **ADDED** index migration flag (AZURE_SEARCH_RECREATE_INDEX) for controlled schema updates
+- Index name changed to "fashion-items" per user specification
+
 ### Initial Build
 - Created complete full-stack application with FastAPI backend and vanilla JavaScript frontend
 - Implemented all Azure service integrations (OpenAI, Blob Storage, AI Search, Computer Vision)
@@ -15,10 +23,11 @@ FashNova AI is a sophisticated Fashion GPT platform with comprehensive Azure int
 ## Architecture Decisions
 
 ### Backend Services
-1. **Lazy Loading**: Azure services only initialize when credentials are provided
-2. **Graceful Degradation**: Application runs and shows helpful error messages when Azure not configured
-3. **Cost Optimization**: Smart routing uses GPT-4 (text) for 90% of queries, GPT-4 Vision only for complex analysis
-4. **Security First**: Private blob containers with SAS tokens, no public access
+1. **Direct Data Ingestion**: Simple keyword/text search without embeddings (cost-effective and simpler)
+2. **Lazy Loading**: Azure services only initialize when credentials are provided
+3. **Graceful Degradation**: Application runs and shows helpful error messages when Azure not configured
+4. **Cost Optimization**: Smart routing uses GPT-4 (text) for 90% of queries, GPT-4 Vision only for complex analysis
+5. **Security First**: Private blob containers with SAS tokens, no public access
 
 ### Query Routing Logic
 Vision-triggering keywords: compare, which is better, analyze in detail, styling advice, outfit combination, fashion critique, quality assessment
@@ -27,8 +36,8 @@ Vision-triggering keywords: compare, which is better, analyze in detail, styling
 1. Upload to blob storage (optimized, max 2MB)
 2. Generate 3 thumbnails (200x200, 400x400, 800x800)
 3. Azure Vision analysis (tags, colors, description)
-4. Generate embeddings (Ada-002)
-5. Index in Azure AI Search (vector + keyword hybrid search)
+4. Extract rich metadata (item_type, category, style, season, occasion, material)
+5. Index in Azure AI Search (keyword/text search with facets)
 
 ## Technology Stack
 
@@ -38,6 +47,7 @@ Vision-triggering keywords: compare, which is better, analyze in detail, styling
 - Pillow for image processing
 - Pydantic for validation
 - Uvicorn ASGI server
+- **NO embeddings** - direct keyword/text search only
 
 ### Frontend
 - Vanilla JavaScript (no frameworks)
@@ -45,6 +55,16 @@ Vision-triggering keywords: compare, which is better, analyze in detail, styling
 - Playfair Display (serif) for headings
 - Inter (sans-serif) for body text
 - Fetch API for backend communication
+
+## Azure AI Search Schema
+Rich fashion metadata with searchable and filterable fields:
+- **Core**: image_id, image_url, description, detailed_description
+- **Metadata**: item_type, category, style, season, occasion, material, brand
+- **Analysis**: tags (comma-separated), colors (comma-separated)
+- **System**: designer_id, upload_timestamp, filename
+- **Storage**: original_blob, thumbnail_small, thumbnail_medium, thumbnail_large
+- **All text fields**: Searchable with keyword matching
+- **Metadata fields**: Filterable and facetable for advanced queries
 
 ## User Preferences
 - Clean, production-ready code with comprehensive error handling
@@ -81,11 +101,13 @@ Vision-triggering keywords: compare, which is better, analyze in detail, styling
 - Trend analysis dashboard
 
 ## Environment Setup
-All Azure credentials should be added to `.env` file (see `.env.example` for template):
-- Azure OpenAI (endpoint, key, deployments)
-- Azure Blob Storage (connection string, account name/key)
-- Azure AI Search (endpoint, admin key)
-- Azure Computer Vision (endpoint, key)
+Required Azure credentials (add via Replit Secrets):
+- **Azure OpenAI**: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY, AZURE_OPENAI_DEPLOYMENT_NAME (GPT-4), AZURE_OPENAI_VISION_DEPLOYMENT_NAME (GPT-4 Vision)
+- **Azure Blob Storage**: AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_ACCOUNT_NAME, AZURE_STORAGE_ACCOUNT_KEY
+- **Azure AI Search**: AZURE_SEARCH_ENDPOINT, AZURE_SEARCH_ADMIN_KEY
+- **Azure Computer Vision**: AZURE_VISION_ENDPOINT, AZURE_VISION_KEY
+
+Note: AZURE_SEARCH_RECREATE_INDEX defaults to False (preserves existing index). Set to True if you need to update the schema.
 
 ## Deployment Notes
 - Server runs on port 5000

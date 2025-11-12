@@ -31,27 +31,47 @@ class AzureSearchService:
         self._ensure_index_exists()
     
     def _ensure_index_exists(self):
-        """Create search index if it doesn't exist"""
+        """Create search index if it doesn't exist or recreate if flag is set"""
         try:
             existing_indexes = [index.name for index in self.index_client.list_indexes()]
             
-            if settings.AZURE_SEARCH_INDEX_NAME not in existing_indexes:
-                self.create_index()
+            if settings.AZURE_SEARCH_INDEX_NAME in existing_indexes:
+                if settings.AZURE_SEARCH_RECREATE_INDEX:
+                    logger.info(f"Index {settings.AZURE_SEARCH_INDEX_NAME} exists. RECREATE flag is True. Deleting and recreating...")
+                    self.index_client.delete_index(settings.AZURE_SEARCH_INDEX_NAME)
+                    self.create_index()
+                else:
+                    logger.info(f"Index {settings.AZURE_SEARCH_INDEX_NAME} already exists. Using existing index.")
             else:
-                logger.info(f"Index {settings.AZURE_SEARCH_INDEX_NAME} already exists")
+                logger.info(f"Index {settings.AZURE_SEARCH_INDEX_NAME} does not exist. Creating new index...")
+                self.create_index()
         except Exception as e:
-            logger.error(f"Error checking index existence: {str(e)}")
+            logger.error(f"Error ensuring index exists: {str(e)}")
     
     def create_index(self) -> None:
-        """Create the fashion search index with keyword/text search"""
+        """Create the fashion search index with rich metadata fields"""
         try:
             fields = [
                 SimpleField(name="image_id", type=SearchFieldDataType.String, key=True),
-                SearchableField(name="description", type=SearchFieldDataType.String),
-                SearchableField(name="tags", type=SearchFieldDataType.Collection(SearchFieldDataType.String)),
-                SearchableField(name="colors", type=SearchFieldDataType.Collection(SearchFieldDataType.String)),
+                SimpleField(name="image_url", type=SearchFieldDataType.String),
+                
+                SearchableField(name="description", type=SearchFieldDataType.String, searchable=True),
+                SearchableField(name="detailed_description", type=SearchFieldDataType.String, searchable=True),
+                
+                SearchableField(name="item_type", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="category", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="colors", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="style", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="season", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="occasion", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="material", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="brand", type=SearchFieldDataType.String, searchable=True, filterable=True, facetable=True),
+                SearchableField(name="tags", type=SearchFieldDataType.String, searchable=True),
+                
                 SimpleField(name="designer_id", type=SearchFieldDataType.String, filterable=True),
-                SimpleField(name="upload_date", type=SearchFieldDataType.String),
+                SimpleField(name="upload_timestamp", type=SearchFieldDataType.DateTimeOffset, filterable=True, sortable=True),
+                SimpleField(name="filename", type=SearchFieldDataType.String, filterable=True),
+                
                 SimpleField(name="original_blob", type=SearchFieldDataType.String),
                 SimpleField(name="thumbnail_small", type=SearchFieldDataType.String),
                 SimpleField(name="thumbnail_medium", type=SearchFieldDataType.String),
@@ -64,7 +84,7 @@ class AzureSearchService:
             )
             
             self.index_client.create_index(index)
-            logger.info(f"Created search index: {settings.AZURE_SEARCH_INDEX_NAME}")
+            logger.info(f"Created search index '{settings.AZURE_SEARCH_INDEX_NAME}' with rich fashion metadata")
             
         except Exception as e:
             logger.error(f"Error creating index: {str(e)}")
@@ -101,11 +121,29 @@ class AzureSearchService:
             
             documents = []
             for result in results:
+                tags_str = result.get("tags", "")
+                colors_str = result.get("colors", "")
+                
+                tags_list = [t.strip() for t in tags_str.split(",") if t.strip()] if tags_str else []
+                colors_list = [c.strip() for c in colors_str.split(",") if c.strip()] if colors_str else []
+                
                 doc = {
                     "image_id": result.get("image_id"),
+                    "image_url": result.get("image_url", ""),
                     "description": result.get("description"),
-                    "tags": result.get("tags", []),
-                    "colors": result.get("colors", []),
+                    "detailed_description": result.get("detailed_description", ""),
+                    "item_type": result.get("item_type", ""),
+                    "category": result.get("category", ""),
+                    "tags": tags_list,
+                    "colors": colors_list,
+                    "style": result.get("style", ""),
+                    "season": result.get("season", ""),
+                    "occasion": result.get("occasion", ""),
+                    "material": result.get("material", ""),
+                    "brand": result.get("brand", ""),
+                    "designer_id": result.get("designer_id", ""),
+                    "upload_timestamp": result.get("upload_timestamp", ""),
+                    "filename": result.get("filename", ""),
                     "original_blob": result.get("original_blob"),
                     "thumbnail_small": result.get("thumbnail_small"),
                     "thumbnail_medium": result.get("thumbnail_medium"),

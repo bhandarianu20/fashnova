@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     AZURE_SEARCH_ENDPOINT: Optional[str] = None
     AZURE_SEARCH_ADMIN_KEY: Optional[str] = None
     AZURE_SEARCH_INDEX_NAME: str = "fashion-items"
+    AZURE_SEARCH_RECREATE_INDEX: bool = False
     
     # Azure Computer Vision
     AZURE_VISION_ENDPOINT: Optional[str] = None
