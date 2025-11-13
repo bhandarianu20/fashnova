@@ -5,14 +5,20 @@ FashNova AI is a sophisticated Fashion GPT platform with comprehensive Azure int
 
 ## Recent Changes (November 12, 2025)
 
-### Latest Update: Simplified Azure AI Vision Only
+### Latest Update: Async Bulk Upload with Custom Azure Function (November 13, 2025)
+- **REPLACED** Azure AI Vision SDK with custom Azure Function for comprehensive analysis
+- **IMPLEMENTED** async bulk upload processing for parallel image analysis
+- **ADDED** detailed comprehensive prompt for extracting all fashion metadata in one call
+- **ADDED** loading states and progress tracking in frontend
+- **REMOVED** Azure Vision credential requirements (AZURE_VISION_ENDPOINT, AZURE_VISION_KEY)
+- **SIMPLIFIED** to only 8 Azure credentials needed (down from 10)
+- Index name: "fashion-items"
+
+### Previous Updates
 - **REMOVED** GPT-4 Vision deployment - now using only Azure AI Vision for image analysis
 - **REMOVED** embeddings/vector search - now using direct keyword/text search only
 - **EXPANDED** schema with rich fashion metadata (item_type, category, style, season, occasion, material, brand)
-- **ADDED** intelligent metadata extraction from Azure AI Vision analysis
-- **SIMPLIFIED** credential requirements - only 8 Azure credentials needed (was 12)
 - **ADDED** index migration flag (AZURE_SEARCH_RECREATE_INDEX) for controlled schema updates
-- Index name changed to "fashion-items" per user specification
 
 ### Initial Build
 - Created complete full-stack application with FastAPI backend and vanilla JavaScript frontend
@@ -103,11 +109,12 @@ Required Azure credentials (add via Replit Secrets) - **Only 8 credentials neede
 - **Azure OpenAI**: AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_KEY, AZURE_OPENAI_DEPLOYMENT_NAME (GPT-4 text model)
 - **Azure Blob Storage**: AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_ACCOUNT_NAME, AZURE_STORAGE_ACCOUNT_KEY
 - **Azure AI Search**: AZURE_SEARCH_ENDPOINT, AZURE_SEARCH_ADMIN_KEY
-- **Azure Computer Vision**: AZURE_VISION_ENDPOINT, AZURE_VISION_KEY
 
 Note: AZURE_SEARCH_RECREATE_INDEX defaults to False (preserves existing index). Set to True if you need to update the schema.
 
-**No longer needed:** AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME, AZURE_OPENAI_VISION_DEPLOYMENT_NAME
+**Azure Function**: Uses custom endpoint at https://blobdesc.azurewebsites.net/api/analyze-image (no configuration needed)
+
+**No longer needed:** AZURE_OPENAI_EMBEDDING_DEPLOYMENT_NAME, AZURE_OPENAI_VISION_DEPLOYMENT_NAME, AZURE_VISION_ENDPOINT, AZURE_VISION_KEY
 
 ## Deployment Notes
 - Server runs on port 5000

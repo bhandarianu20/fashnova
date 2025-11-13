@@ -38,3 +38,19 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     services: Dict[str, str]
+
+
+class BulkImageUploadResult(BaseModel):
+    filename: str
+    image_id: Optional[str] = None
+    status: str  # "success", "failed", "processing"
+    message: Optional[str] = None
+    thumbnail_url: Optional[str] = None
+
+
+class BulkUploadResponse(BaseModel):
+    total: int
+    successful: int
+    failed: int
+    results: List[BulkImageUploadResult]
+    message: str

@@ -1,0 +1,18 @@
+like when we do the bulk upload of the images what you can do is that you can use this azure function which i have build inspite of using the any other thing that! 
+what you can do is that! 
+curl --location --request GET 'https://blobdesc.azurewebsites.net/api/analyze-image' \
+--header 'Content-Type: application/json' \
+--data '{
+    "image_url": "https://tenttata.blob.core.windows.net/images/Screenshot%202025-11-03%20110322.png?sp=r&st=2025-11-13T12:43:29Z&se=2025-11-13T20:58:29Z&spr=https&sv=2024-11-04&sr=b&sig=WvI%2FndYxmYCUZdMS0Wt2lD0PL7fekbd0iBg3LiTuALY%3D", 
+    "prompt": "Provide a detailed product analysis in the following forma."
+}
+this is the curl! 
+blob sas you will have to make for each image that was saved in the blob after bulk upload! 
+write a good prompt and the output to this is expected as 
+{
+    "success": true,
+    "image_url": "https://tenttata.blob.core.windows.net/images/Screenshot%202025-11-03%20110322.png?sp=r&st=2025-11-1...",
+    "analysis": "1. **Product Category:** Women's fashion - layered ensemble comprising a slip dress and oversized shirt.  \n2. **Color Scheme:** Soft and neutral tones; the slip dress is a pastel peach or blush pink, while the shirt is off-white or cream.  \n3. **Fabric Type:** The slip dress appears to be made from a lightweight, flowy, and smooth fabric like satin or silk. The oversized shirt seems to be made of a slightly textured cotton or a cotton blend.  \n4. **Design Elements:**  \n   - *Slip Dress*: Features a clean, minimalistic look with a possible V-neckline. The draping suggests a relaxed fit, adding to its feminine aesthetic.  \n   - *Shirt*: Oversized design with structured cuffs, a visible large collar, and subtle seam lines that accentuate its construction.  \n5. **Construction:**  \n   - *Slip Dress*: Sleeveless design with an emphasis on fluidity and drape, hitting above or just below the knee.  \n   - *Shirt*: Loose fit with drop shoulder details, long sleeves, and button-up closure (though buttons are not visible in this styling setup). It employs intentional volume for a casual, laid-back look when layered over the dress.  \n6. **Use Context:**  \n   - Suitable for semi-formal events, casual outings, or day-to-evening transitions, depending on styling.  \n   - Layering could provide versatility for different weather conditions or occasions, lending itself to both chic and comfortable settings.  ",
+    "timestamp": "2025-11-13T19:09:23.777938Z"
+}
+you will have to save this in the same index for all the iimages per bulk upload in the azure ai search

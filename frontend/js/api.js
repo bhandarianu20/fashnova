@@ -19,6 +19,27 @@ const API = {
         return await response.json();
     },
 
+    async bulkUploadImages(files, designerId = 'demo-designer') {
+        const formData = new FormData();
+        
+        files.forEach(file => {
+            formData.append('files', file);
+        });
+        formData.append('designer_id', designerId);
+
+        const response = await fetch(`${API_BASE}/api/images/bulk-upload`, {
+            method: 'POST',
+            body: formData
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Bulk upload failed');
+        }
+
+        return await response.json();
+    },
+
     async queryFashion(query, designerId = 'demo-designer') {
         const response = await fetch(`${API_BASE}/api/fashion/query`, {
             method: 'POST',

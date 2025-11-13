@@ -7,7 +7,9 @@ from models.schemas import (
     FashionQueryRequest,
     FashionQueryResponse,
     ImageUploadResponse,
-    HealthResponse
+    HealthResponse,
+    BulkUploadResponse,
+    BulkImageUploadResult
 )
 from services.azure_storage import AzureStorageService
 from services.azure_vision import AzureVisionService
@@ -18,6 +20,7 @@ from typing import List
 from datetime import datetime, timezone
 import logging
 import os
+import asyncio
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,8 +40,7 @@ def check_azure_config():
     required_vars = [
         'AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_KEY',
         'AZURE_STORAGE_CONNECTION_STRING', 'AZURE_STORAGE_ACCOUNT_NAME', 'AZURE_STORAGE_ACCOUNT_KEY',
-        'AZURE_SEARCH_ENDPOINT', 'AZURE_SEARCH_ADMIN_KEY',
-        'AZURE_VISION_ENDPOINT', 'AZURE_VISION_KEY'
+        'AZURE_SEARCH_ENDPOINT', 'AZURE_SEARCH_ADMIN_KEY'
     ]
     missing = [var for var in required_vars if not getattr(settings, var, None)]
     return len(missing) == 0, missing
@@ -113,7 +115,11 @@ async def upload_image(
         
         thumbnail_blobs = storage_service.generate_and_upload_thumbnails(file_data, image_id)
         
-        analysis = vision_service.analyze_fashion_image(file_data)
+        # Generate SAS URL for Azure Function
+        sas_url = storage_service.generate_sas_url(blob_name, 'images', expiry_hours=2)
+        
+        # Call Azure Function for analysis
+        analysis = await vision_service.analyze_fashion_image_async(sas_url)
         
         metadata = vision_service.extract_fashion_metadata(analysis, file.filename)
         
@@ -167,6 +173,140 @@ async def upload_image(
     except Exception as e:
         logger.error(f"Error uploading image: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to upload image: {str(e)}")
+
+
+@app.post("/api/images/bulk-upload", response_model=BulkUploadResponse)
+async def bulk_upload_images(
+    files: List[UploadFile] = File(...),
+    designer_id: str = Form(default="demo-designer")
+):
+    """
+    Bulk upload and process multiple fashion images asynchronously
+    - Uploads all images to blob storage in parallel
+    - Generates thumbnails for each
+    - Analyzes with Azure Function in parallel
+    - Indexes all in Azure Search
+    - Returns progress and results
+    """
+    if not azure_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Azure services not configured. Please add Azure credentials."
+        )
+    
+    results = []
+    successful = 0
+    failed = 0
+    
+    async def process_single_image(file: UploadFile):
+        """Process a single image asynchronously"""
+        try:
+            if not file.content_type or not file.content_type.startswith('image/'):
+                return BulkImageUploadResult(
+                    filename=file.filename,
+                    status="failed",
+                    message="File must be an image"
+                )
+            
+            file_data = await file.read()
+            
+            if len(file_data) > 10 * 1024 * 1024:
+                return BulkImageUploadResult(
+                    filename=file.filename,
+                    status="failed",
+                    message="Image must be less than 10MB"
+                )
+            
+            # Upload to blob storage
+            image_id, blob_name = storage_service.upload_image(file_data, file.filename)
+            logger.info(f"Uploaded {file.filename} with ID {image_id}")
+            
+            # Generate thumbnails
+            thumbnail_blobs = storage_service.generate_and_upload_thumbnails(file_data, image_id)
+            
+            # Generate SAS URL for Azure Function
+            sas_url = storage_service.generate_sas_url(blob_name, 'images', expiry_hours=2)
+            
+            # Call Azure Function for analysis
+            analysis = await vision_service.analyze_fashion_image_async(sas_url)
+            logger.info(f"Analysis completed for {file.filename}")
+            
+            # Extract metadata
+            metadata = vision_service.extract_fashion_metadata(analysis, file.filename)
+            
+            # Prepare data for indexing
+            colors_str = ', '.join(analysis['colors']) if analysis['colors'] else 'unknown'
+            tags_str = ', '.join(analysis['tags']) if analysis['tags'] else ''
+            
+            original_url = storage_service.generate_sas_url(blob_name, 'images', expiry_hours=24)
+            
+            search_document = {
+                "image_id": image_id,
+                "image_url": original_url,
+                "description": analysis['description'],
+                "detailed_description": analysis.get('detailed_description', analysis['description']),
+                "item_type": metadata['item_type'],
+                "category": metadata['category'],
+                "colors": colors_str,
+                "style": metadata['style'],
+                "season": metadata['season'],
+                "occasion": metadata['occasion'],
+                "material": metadata['material'],
+                "brand": metadata['brand'],
+                "tags": tags_str,
+                "designer_id": designer_id,
+                "upload_timestamp": datetime.now(timezone.utc).isoformat(),
+                "filename": file.filename,
+                "original_blob": blob_name,
+                "thumbnail_small": thumbnail_blobs['small'],
+                "thumbnail_medium": thumbnail_blobs['medium'],
+                "thumbnail_large": thumbnail_blobs['large']
+            }
+            
+            # Index in Azure Search
+            search_service.index_document(search_document)
+            logger.info(f"Indexed {file.filename} in Azure Search")
+            
+            # Generate thumbnail URL for response
+            thumbnail_url = storage_service.generate_sas_url(
+                thumbnail_blobs['medium'], 'thumbnails', expiry_hours=24
+            )
+            
+            return BulkImageUploadResult(
+                filename=file.filename,
+                image_id=image_id,
+                status="success",
+                message="Uploaded and analyzed successfully",
+                thumbnail_url=thumbnail_url
+            )
+            
+        except Exception as e:
+            logger.error(f"Error processing {file.filename}: {str(e)}")
+            return BulkImageUploadResult(
+                filename=file.filename,
+                status="failed",
+                message=f"Error: {str(e)}"
+            )
+    
+    # Process all images in parallel
+    logger.info(f"Starting bulk upload of {len(files)} images")
+    tasks = [process_single_image(file) for file in files]
+    results = await asyncio.gather(*tasks)
+    
+    # Count successes and failures
+    for result in results:
+        if result.status == "success":
+            successful += 1
+        else:
+            failed += 1
+    
+    return BulkUploadResponse(
+        total=len(files),
+        successful=successful,
+        failed=failed,
+        results=results,
+        message=f"Processed {len(files)} images: {successful} successful, {failed} failed"
+    )
 
 
 @app.post("/api/fashion/query", response_model=FashionQueryResponse)
